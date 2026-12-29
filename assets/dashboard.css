@@ -1,0 +1,1015 @@
+/* Standard dashboard chrome for the final group storyboard.
+   dash auto-injects .css from assets/, which is what makes a webfont and real viewport
+   sizing possible here at all. the logo stays a baked png because .ttf is NOT injected.
+
+   spacing follows an 8pt grid with a 4px half step for density, and obeys the
+   internal <= external rule: padding inside a card (12px) is never larger than the gap
+   between cards (16px), so each panel still reads as its own unit.
+
+   colour is the Sage Copper palette. sage = primary and positive, copper = secondary
+   series and anything needing attention, gold = a sparing third, forest = navigation and
+   strong structure. colour never carries meaning alone: every series keeps a legend, a
+   label or a distinct line style.
+
+   type runs on three sizes and the plotly figures use the same two lower steps:
+     11px    metadata: group captions, field labels, axis ticks, coverage, kpi change
+     12.5px  supporting: control text, panel subtitles, axis titles, legends, hover
+     15px    panel titles and anything heading a block
+   the kpi values sit outside it on purpose, they are the one thing meant to shout. */
+
+@font-face {
+  font-family: "DM Sans";
+  src: url("fonts/dm-sans/DMSans-Variable.ttf") format("truetype-variations");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+
+  --ctl-h: 30px;
+  --radius: 6px;
+  --radius-lg: 8px;
+
+  --t-meta: 11px;
+  --t-support: 12.5px;
+  --t-title: 15px;
+
+  --page: #F7F3EA;      /* warm off white page */
+  --card: #FFFDF7;      /* card and chart surface */
+  --nav: #2F4A3B;       /* dark forest green */
+  --ink: #25352C;       /* primary text */
+  --muted: #68746B;     /* secondary text */
+  --line: #DDD8C8;      /* gridlines and control borders */
+  --line-soft: #EDE8DA; /* container edges, low enough not to draw a box */
+  --sage: #5A9B68;
+  --copper: #E4642D;
+  --gold: #F0B44D;
+  --soft: #E7F0C3;      /* hover states, selected regions */
+  --nav-text: #D2E2D5;  /* secondary text on the dark navigation */
+  /* the two on-dark equivalents of --card and --line, for controls sitting in the
+     sidebar. plain rgba over the forest ground rather than two more opaque hexes */
+  --nav-surface: rgba(255, 253, 247, 0.07);
+  --nav-line: rgba(210, 226, 213, 0.22);
+}
+
+/* every viewport-fit rule is scoped to body.fit-viewport, a class only the dashboard app
+   sets through index_string. charts_new.ipynb shares this assets folder and has to keep
+   its ordinary scrolling layout */
+html { height: 100%; }
+
+body.fit-viewport {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--page);
+  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+}
+
+body.fit-viewport #react-entry-point,
+body.fit-viewport #react-entry-point > div { height: 100%; }
+
+/* ---------- shell ---------- */
+
+/* a fixed sidebar on the left, the dashboard filling everything to its right */
+.dash-root {
+  height: 100dvh;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+  padding: 0;
+}
+
+/* 240px is what the four client type buttons need on one row. the filters live here
+   now, so the sidebar carries the whole of the dashboard's global state */
+.sidebar {
+  flex: 0 0 240px;
+  min-height: 0;
+  overflow-y: auto;            /* short viewports scroll the sidebar, not the page */
+  background: var(--nav);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: var(--s4) var(--s3);
+}
+
+/* the logo takes the sidebar's inner width and keeps its own aspect ratio */
+/* capped, so the wordmark did not grow just because the sidebar did */
+.sidebar-logo { width: 100%; max-width: 190px; height: auto; display: block; }
+.sidebar-divider { height: 1px; background: rgba(210, 226, 213, 0.20); flex: 0 0 auto; }
+
+.main-area {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: var(--s3) var(--s4) var(--s4);
+}
+
+.member-dash {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--s3);
+}
+
+/* ---------- sidebar navigation ---------- */
+
+.sidebar-nav { display: flex; flex-direction: column; gap: var(--s1); }
+/* position:relative contains the visually hidden radio, which would otherwise be
+   measured against a distant ancestor and report phantom page overflow */
+.sidebar-nav .form-check {
+  padding: 0; margin: 0; min-height: 0; display: block; position: relative;
+}
+
+/* the radio input stays in the accessibility tree and stays focusable, it is only
+   visually removed, which is what keeps keyboard navigation working */
+.nav-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+/* these labels are full sentences at 176px of sidebar, so they always wrap. the wrap is
+   what has to be made comfortable: a looser line-height, balanced line breaks, and a
+   marker small enough that the text is barely indented past it */
+.nav-link {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s1);
+  padding: var(--s2) var(--s2);
+  border-radius: var(--radius);
+  color: var(--nav-text);
+  font-size: var(--t-support);
+  line-height: 1.5;
+  text-wrap: balance;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+/* a small marker, so the active item is not signalled by colour alone. aligned to the
+   first line rather than centred on the whole block, which on a three line label used to
+   leave it floating beside the middle of the sentence */
+.nav-link::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 4px;
+  height: 4px;
+  margin-top: 0.6em;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+}
+.nav-link:hover { background: rgba(231, 240, 195, 0.12); color: #FFFDF7; }
+.nav-link-active {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+}
+.nav-link-active::before { background: var(--sage); opacity: 1; }
+.nav-input:focus-visible + .nav-link {
+  outline: 2px solid var(--soft);
+  outline-offset: 2px;
+}
+
+/* absorbs whatever height is left over. it is the last child now, so it needs no floor
+   of its own, and a floor is 16px the sidebar cannot give back on a 720px screen */
+.sidebar-spacer { flex: 1 1 auto; min-height: 0; }
+
+/* ---------- sidebar kpi summaries ----------
+   a metric rail rather than two cards. the filled blocks read as a second tier of panels
+   competing with the real chart cards, so the fill is gone and the grouping is carried by
+   a hairline above the rail, a thin sage rule beside each figure and the space between
+   them. the number is the loudest thing in the sidebar, which is the point of a kpi */
+
+.sidebar-kpis {
+  flex: 0 0 auto;
+  border-top: 1px solid rgba(210, 226, 213, 0.18);
+  padding-top: var(--s3);
+}
+/* two across rather than stacked: the filters underneath need the height more than the
+   figures need the width */
+.kpi-list { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.kpi-item {
+  padding-left: var(--s2);
+  border-left: 2px solid rgba(90, 155, 104, 0.55);
+  min-width: 0;
+}
+.kpi-empty { font-size: var(--t-meta); color: var(--nav-text); opacity: 0.75; }
+
+/* ---------- sidebar filters ----------
+   every filter is global state that all three panels obey, so it belongs beside the
+   navigation rather than in a strip between the reader and the charts. three captioned
+   groups stacked down the sidebar: time, client profile, coverage */
+
+.sidebar-filters { flex: 0 0 auto; }
+/* 12px between groups, not 16: each group already carries its own caption, so the
+   caption is doing the separating and the extra 4px x 3 is height a short screen needs */
+.filter-stack { display: flex; flex-direction: column; gap: var(--s3); }
+.filter-group { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.group-caption {
+  font-size: var(--t-meta);
+  font-weight: 600;
+  color: var(--nav-text);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+.group-controls { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.coverage { font-size: var(--t-meta); color: var(--nav-text); opacity: 0.8; }
+
+/* panel controls keep the inline label, there is no group caption over them */
+.field { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.field-control { min-width: 0; flex: 1; }
+.field-label {
+  font-size: var(--t-meta);
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- vertical year timeline ----------
+   dash 4 builds the slider on radix, so the orientation is exposed as a data attribute
+   and every part can be reached from css. the years read down the rail with the selected
+   span picked out, and the ones outside it dimmed rather than hidden */
+
+/* the rail is 20px but the year labels are laid outside it, so the group has to reserve
+   room for both or the labels sit on top of whatever follows */
+.group-time { min-width: 76px; }
+.group-time .group-controls { align-items: flex-start; padding-left: var(--s2); }
+.dash-slider-track { background: var(--nav-line) !important; }
+.dash-slider-range { background: var(--sage) !important; }
+/* -handle is the dash 3 name and matches nothing here */
+.dash-slider-thumb {
+  background: var(--card) !important;
+  border: 2px solid var(--sage) !important;
+  width: 13px !important;
+  height: 13px !important;
+  box-shadow: none !important;
+}
+.dash-slider-thumb:hover,
+.dash-slider-thumb:focus-visible {
+  box-shadow: 0 0 0 4px rgba(90, 155, 104, 0.25) !important;
+  outline: none !important;
+}
+.dash-slider-mark {
+  font-size: var(--t-meta) !important;
+  color: var(--nav-text) !important;
+  font-variant-numeric: tabular-nums;
+}
+/* dash positions the marks at left: calc(100% + 8px) of the slider root, and its own
+   stylesheet keeps that root at 20px wide for a vertical slider. do not widen it: the
+   root stretching to the group width is what threw the year labels outside the sidebar */
+[data-orientation="vertical"].dash-slider-root { flex: 0 0 auto; }
+
+/* dash draws a tick above each mark on a horizontal slider and then explicitly switches
+   it off for vertical ones. these are the same ticks, turned back on and laid on their
+   side so they point at the rail, which is what makes the column read as a timeline
+   rather than a list of years that happens to sit beside a bar */
+[data-orientation="vertical"] .dash-slider-mark::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  margin-right: 5px;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--nav-text);
+  opacity: 0.5;
+}
+.dash-slider-mark-outside-selection { opacity: 0.45 !important; }
+
+/* ---------- org size, a multi select ----------
+   three equal columns at the same height as the client type segments below them, so the
+   two controls read as one family. what separates them is the tick box: several of these
+   can be on at once, and the box is the only thing in the sidebar that says so. drawn in
+   css because dash only injects .css and .png from assets, an icon font would never load */
+
+.size-options { display: flex; gap: var(--s1); }
+.size-options .form-check { flex: 1 1 0; min-width: 0; }
+.size-option-label {
+  display: block;
+  cursor: pointer;                        /* the whole chip is the hit area, not the box */
+  height: 26px;
+  padding: 0 3px;
+  border: 1px solid var(--nav-line);
+  border-radius: var(--radius);
+  background: var(--nav-surface);
+  /* only the hover fill animates. chrome strands a transitioned property when the rule
+     supplying it stops matching because a :checked sibling selector flipped, and the tick
+     colours here are driven by exactly that, so they swap instantly instead */
+  transition: background-color 120ms ease;
+}
+.size-option-label:hover { background: rgba(231, 240, 195, 0.14); }
+.size-option {
+  display: flex; align-items: center; justify-content: center;
+  gap: 5px; height: 100%; min-width: 0;
+}
+/* no transition, and the empty state declared rather than left to the initial value.
+   both matter: chrome kept painting the box sage after it was unticked, because the rule
+   that coloured it hangs off :checked on the sibling input, and a transitioned property
+   is stranded at its old value when that match is lost */
+.check-box {
+  flex: 0 0 auto;
+  position: relative;
+  width: 11px;
+  height: 11px;
+  background-color: transparent;
+  border: 1px solid var(--nav-line);
+  border-radius: 2px;
+}
+.size-name {
+  font-size: 10.5px; color: var(--nav-text); line-height: 1;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.btn-check:checked + .size-option-label { border-color: rgba(90, 155, 104, 0.75); }
+.btn-check:checked + .size-option-label .check-box {
+  background-color: var(--sage);
+  border-color: var(--sage);
+}
+/* the tick is two borders of an empty box, rotated. no glyph font needed */
+.btn-check:checked + .size-option-label .check-box::after {
+  content: "";
+  position: absolute;
+  left: 3px; top: 0;
+  width: 3px; height: 6px;
+  border: solid #FFFDF7;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.btn-check:checked + .size-option-label .size-name { color: #FFFDF7; font-weight: 600; }
+.btn-check:focus-visible + .size-option-label {
+  outline: 2px solid var(--soft);
+  outline-offset: 2px;
+}
+
+/* ---------- controls ---------- */
+
+.ctl-group { display: flex; align-items: center; gap: var(--s3); }
+.ctl-sm { width: 108px; }
+.ctl-md { width: 132px; }
+.ctl-lg { width: 152px; }
+.profile-controls { gap: var(--s2); }
+.profile-playback .btn {
+  padding-inline: var(--s2);
+  min-width: 48px;
+}
+
+/* dash 4 renders a dropdown as button.dash-dropdown with its own markup, not
+   react-select. an outlined container with a thin border is the conventional select
+   treatment, so the defaults are only toned down to match the dashboard's type scale */
+.dash-dropdown {
+  min-height: var(--ctl-h) !important;
+  height: var(--ctl-h) !important;
+  font-size: var(--t-support) !important;
+  color: var(--ink) !important;
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius) !important;
+  padding: 0 var(--s2) !important;
+  box-shadow: none !important;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.dash-dropdown:hover { border-color: var(--muted) !important; }
+.dash-dropdown:focus,
+.dash-dropdown:focus-visible,
+.dash-dropdown[aria-expanded="true"] {
+  outline: none !important;
+  border-color: var(--sage) !important;
+  box-shadow: 0 0 0 3px rgba(90, 155, 104, 0.20) !important;
+}
+.dash-dropdown-value,
+.dash-dropdown-value-item { font-size: var(--t-support) !important; color: var(--ink) !important; }
+.dash-dropdown-value-count {
+  font-size: var(--t-meta) !important;
+  background: var(--soft) !important;
+  color: var(--ink) !important;
+  border-radius: 999px !important;
+}
+
+/* the menu renders inside the panel rather than in a body portal, so the panel must not
+   clip it. the shadow and radius separate it from the chart underneath */
+.dash-dropdown-content {
+  font-size: var(--t-support) !important;
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: 0 8px 24px rgba(37, 53, 44, 0.12) !important;
+  padding: var(--s1) !important;
+  z-index: 900;
+}
+.dash-dropdown-options { padding: 0 !important; }
+.dash-dropdown-option,
+.dash-options-list > * {
+  font-size: var(--t-support) !important;
+  padding: var(--s1) var(--s2) !important;
+  border-radius: var(--radius) !important;
+  color: var(--ink) !important;
+}
+.dash-dropdown-option:hover,
+.dash-options-list > *:hover { background: var(--soft) !important; }
+.dash-dropdown-search { font-size: var(--t-support) !important; color: var(--ink) !important; }
+.dash-dropdown-action-button { font-size: var(--t-meta) !important; color: var(--sage) !important; }
+
+/* segmented groups, matched to the dropdown height, on the light panel heads */
+.panel-head .btn {
+  padding: 0 var(--s2);
+  height: var(--ctl-h);
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--t-support);
+  background: var(--card);
+  border-color: var(--line);
+  color: var(--muted);
+}
+.panel-head .btn:hover { background: var(--soft); color: var(--ink); }
+.panel-head .btn-check:checked + .btn {
+  background: var(--sage);
+  border-color: var(--sage);
+  color: #FFFDF7;
+  font-weight: 600;
+}
+
+/* the same segment, repainted for the dark sidebar. one control shape across the app,
+   two grounds, and sage still means selected in both */
+.sidebar .btn-group { display: flex; gap: var(--s1); }
+.sidebar .btn-group .form-check { flex: 1 1 0; min-width: 0; }
+.sidebar .btn {
+  width: 100%;
+  padding: 0 var(--s1);
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--t-meta);
+  background: var(--nav-surface);
+  border: 1px solid var(--nav-line);
+  color: var(--nav-text);
+}
+.sidebar .btn:hover { background: rgba(231, 240, 195, 0.14); color: #FFFDF7; }
+.sidebar .btn-check:checked + .btn {
+  background: var(--sage);
+  border-color: var(--sage);
+  color: #FFFDF7;
+  font-weight: 600;
+}
+
+/* the sector panel's reset. a text button, because it undoes a selection rather than
+   being one of the choices */
+.reset-link {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: var(--t-meta);
+  font-weight: 600;
+  color: var(--sage);
+  cursor: pointer;
+}
+.reset-link:hover { text-decoration: underline; }
+.reset-link:focus-visible {
+  outline: 2px solid var(--sage);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+.btn-check:focus-visible + .btn {
+  outline: none;
+  border-color: var(--sage);
+  box-shadow: 0 0 0 3px rgba(90, 155, 104, 0.20);
+}
+/* dbc wraps every option in a form-check, and bootstrap reserves 1.5em of left padding
+   there for the native box that btn-check has already replaced. across the seven
+   segments and the three size cards that empty indent costs about 240px, most of it out
+   of a 216px sidebar column */
+.btn-group .form-check,
+.size-options .form-check { padding: 0; margin: 0; }
+
+/* ---------- chart grid ---------- */
+
+/* two rows of equal height, each splitting its own width. a single grid cannot do this:
+   its rows share one set of column tracks, and row 1 splits 260px against the rest while
+   row 2 splits in half. the rows are equal now that the filter strip above them is gone,
+   so both charts rows absorbed that height rather than one of them taking it */
+.chart-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: var(--s4);
+  grid-template-rows: 1fr 1fr;
+}
+.chart-row { display: flex; gap: var(--s4); min-height: 0; min-width: 0; }
+.area-sector { flex: 0 0 260px; min-width: 0; }
+.area-hero,
+.area-cogs,
+.area-eff { flex: 1; min-width: 0; }
+
+/* min-height:0 at every level is the rule that actually stops the page scrolling.
+   overflow stays visible so an open dropdown menu is not clipped by its own panel */
+.panel { display: flex; flex-direction: column; min-height: 0; overflow: visible; }
+.panel > .card-body {
+  display: flex; flex-direction: column; min-height: 0; padding: var(--s3);
+}
+
+.panel-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s3); flex: 0 0 auto;
+}
+.panel-title {
+  font-size: var(--t-title); font-weight: 600; margin: 0;
+  white-space: nowrap; color: var(--ink); letter-spacing: -0.01em;
+}
+.panel-sub {
+  flex: 0 0 auto;
+  font-size: var(--t-support);
+  color: var(--muted);
+  margin-top: var(--s1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel-graph { flex: 1; min-height: 0; margin-top: var(--s2); }
+.panel-graph-row {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: var(--s3);
+  margin-top: var(--s2);
+}
+.panel-graph-row .panel-graph { margin-top: 0; }
+.profile-year-rail {
+  flex: 0 0 52px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  padding-bottom: var(--s2);
+}
+.profile-year-label {
+  font-size: var(--t-meta);
+  font-weight: 600;
+  color: var(--muted);
+}
+.profile-year-rail .dash-slider-mark {
+  color: var(--muted) !important;
+}
+.profile-year-rail .dash-slider-track {
+  background: var(--line) !important;
+}
+.profile-year-rail [data-orientation="vertical"] .dash-slider-mark::before {
+  background: var(--line);
+}
+.panel-graph .js-plotly-plot,
+.panel-graph .plot-container,
+.panel-graph .svg-container {
+  height: 100% !important;
+  width: 100% !important;
+}
+
+/* ---------- kpi typography ----------
+   on the dark sidebar the value is kept in the off white so it stays fully legible, and
+   sage or copper is reserved for the small change indicator, where the +/- sign already
+   carries the meaning */
+
+.kpi-label {
+  font-size: 9.5px;
+  color: var(--nav-text);
+  opacity: 0.65;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+}
+/* tabular figures so the value does not jitter sideways as the filters change it, and a
+   slight negative tracking because large bold numerals set loose at this size */
+.kpi-value {
+  font-size: 21px; font-weight: 700; line-height: 1.05;
+  letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+  margin-top: 3px; color: var(--card);
+}
+.kpi-change {
+  display: block; font-size: var(--t-meta); margin-top: 3px;
+  color: var(--nav-text); opacity: 0.8; line-height: 1.3;
+}
+.kpi-good { color: var(--sage); opacity: 1; font-weight: 600; }
+.kpi-bad { color: var(--copper); opacity: 1; font-weight: 600; }
+
+/* ---------- short screens ----------
+   measured: an 860px viewport still leaves the COGS panel around 170px of plot, too
+   short to read a stacked bar with a legend. below this the grid takes a floor and the
+   page may scroll instead of crushing the charts. 900px and 1080p are unaffected.
+   the floor went up with the rows: they are equal now and the sector ring needs its own
+   room, so 620px would leave both rows short of a readable plot */
+@media (max-height: 860px) {
+  body.fit-viewport { overflow: auto; }
+  .dash-root { height: auto; min-height: 100dvh; }
+  .chart-grid { min-height: 680px; }
+}
+
+/* ---------- narrow screens ----------
+   the sidebar becomes a top strip: brand and a horizontally scrollable link row, with
+   the kpi summaries wrapping onto their own full width line beneath. because the strip
+   precedes the main area in the DOM, that puts the kpis above the charts, and they are
+   never inside the scrolling link row itself */
+@media (max-width: 900px) {
+  /* the strip carries the filters now, so it is several times deeper than it was and the
+     grid below it no longer fits in one viewport. the page scrolls rather than clipping
+     the charts, the same trade the short-screen rule makes */
+  body.fit-viewport { overflow: auto; }
+  .dash-root { flex-direction: column; height: auto; min-height: 100dvh; }
+
+  .sidebar {
+    flex: 0 0 auto;
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s2) var(--s3);
+    overflow: visible;
+  }
+
+  .sidebar-logo { width: 148px; flex: 0 0 auto; }
+  .sidebar-divider,
+  .sidebar-spacer { display: none; }
+
+  .sidebar-nav {
+    flex: 1 1 auto;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: var(--s2);
+    overflow-x: auto;
+    scrollbar-width: thin;
+    min-width: 0;
+  }
+  .sidebar-nav .form-check { flex: 0 0 auto; }
+  .nav-link { white-space: nowrap; }
+
+  .sidebar-kpis { flex: 0 0 100%; border-top: none; padding-top: 0; }
+  .kpi-list { grid-template-columns: 1fr 1fr; gap: var(--s4); }
+
+  /* the filters lay out across the strip instead of down it, so the top block stays
+     shallow. the slider stays vertical: orientation is a component prop, not a css
+     switch, so it becomes the tall item the rest sits beside */
+  .sidebar-filters { flex: 0 0 100%; }
+  .filter-stack { flex-direction: row; align-items: flex-start; gap: var(--s5); }
+  .filter-group { flex: 0 1 auto; }
+  .group-size,
+  .group-type { flex: 0 1 auto; }
+  .group-coverage { margin-left: auto; }
+
+  /* both rows of charts need their own height once the page is scrolling anyway */
+  .chart-row { min-height: 320px; }
+
+  .main-area { padding: var(--s3); }
+}
+
+
+/* ---------- Claire dashboard story grid ---------- */
+.cs-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "profile nps" "momentum nps";
+  gap: var(--s4);
+  min-width: 0;
+  min-height: 0;
+}
+
+.cs-area-profile { grid-area: profile; }
+.cs-area-momentum { grid-area: momentum; }
+.cs-area-nps { grid-area: nps; }
+
+@media (max-height: 860px) {
+  .cs-dashboard-grid { min-height: 680px; }
+}
+
+@media (max-width: 900px) {
+  .cs-dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(320px, auto));
+    grid-template-areas: "profile" "momentum" "nps";
+    min-height: 1000px;
+  }
+}
+
+/* ---------- Moiz dashboard-specific standardised overrides ---------- */
+
+/* Member dashboard sidebar polish. Every rule is scoped so Jerome's storyboard
+   shell keeps its existing spacing when this dashboard is integrated later. */
+
+.mk-sidebar {
+  gap: 0;
+  padding: 16px 18px;
+}
+
+.mk-sidebar .sidebar-logo {
+  margin: 0 0 18px;
+}
+
+.mk-sidebar > .sidebar-divider {
+  margin-bottom: 20px;
+}
+
+.mk-sidebar .mk-active-dashboard {
+  margin-bottom: 20px;
+  padding: 14px 12px;
+  line-height: 1.45;
+}
+
+.mk-sidebar .mk-active-dashboard::before {
+  content: none;
+}
+
+.mk-sidebar .sidebar-kpis {
+  margin: 0 0 20px;
+  padding-top: 16px;
+}
+
+.mk-sidebar .kpi-list {
+  align-items: start;
+  gap: 10px;
+}
+
+.mk-sidebar .kpi-item {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding-left: 10px;
+}
+
+.mk-sidebar .kpi-label {
+  min-height: 2.6em;
+}
+
+.mk-sidebar .kpi-detail {
+  min-height: 4.05em;
+  margin-top: 8px;
+  color: var(--nav-text);
+  font-size: var(--t-meta);
+  line-height: 1.35;
+  opacity: 0.8;
+}
+
+.mk-sidebar .kpi-change {
+  margin-top: 4px;
+}
+
+.mk-sidebar .sidebar-filters {
+  flex: 0 0 auto;
+}
+
+.mk-sidebar .filter-stack {
+  gap: 20px;
+}
+
+.mk-sidebar .filter-group,
+.mk-sidebar .group-controls {
+  gap: 10px;
+}
+
+.mk-sidebar .group-time .group-controls {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.mk-sidebar .mk-year-control {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  height: 180px;
+}
+
+.mk-sidebar .mk-year-control .dash-slider-mark {
+  color: transparent !important;
+  font-size: 0 !important;
+  pointer-events: none;
+}
+
+.mk-sidebar .mk-year-labels {
+  position: relative;
+  width: 82px;
+  height: 180px;
+  margin-left: 14px;
+  flex: 0 0 82px;
+}
+
+.mk-sidebar .mk-year-label {
+  position: absolute;
+  left: 0;
+  width: 74px;
+  min-height: 24px;
+  padding: 2px 8px;
+  transform: translateY(-50%);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--nav-text);
+  font: inherit;
+  font-size: var(--t-meta);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.mk-sidebar .mk-year-label:hover {
+  background: transparent;
+  color: var(--card);
+}
+
+.mk-sidebar .mk-year-label:focus-visible {
+  outline: 2px solid rgba(255, 253, 247, 0.75);
+  outline-offset: 2px;
+}
+
+.mk-sidebar .mk-year-label.is-selected {
+  border-color: transparent;
+  background: transparent;
+  color: var(--card);
+  font-weight: 700;
+  text-shadow: 0 0 10px rgba(255, 253, 247, 0.18);
+}
+
+.mk-sidebar .mk-year-label.is-selected:hover {
+  background: transparent;
+  color: var(--card);
+}
+
+.mk-sidebar .size-options {
+  gap: 8px;
+}
+
+.mk-sidebar .btn-group {
+  gap: 8px;
+}
+
+.mk-sidebar .sidebar-spacer {
+  min-height: 12px;
+}
+
+.mk-sidebar .sidebar-coverage {
+  gap: 8px;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  padding-top: 12px;
+  border-top: 1px solid rgba(210, 226, 213, 0.18);
+}
+
+.mk-sidebar .sidebar-coverage .coverage {
+  line-height: 1.4;
+}
+
+@media (min-width: 901px) {
+  .mk-sidebar {
+    flex-basis: 260px;
+  }
+}
+
+/* Chart-specific selectors: the dumbbell uses one connected three-way segment,
+   while the heatmap uses conventional circular radios. */
+.mk-dashboard .mk-segmented-control {
+  display: inline-flex;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+}
+
+.mk-dashboard .mk-segmented-control .form-check {
+  margin: 0;
+  padding: 0;
+}
+
+.mk-dashboard .mk-segmented-control .form-check + .form-check {
+  border-left: 1px solid var(--line);
+}
+
+.mk-dashboard .mk-segmented-control .btn {
+  margin: 0;
+  border: 0;
+  border-radius: 0 !important;
+}
+
+.mk-dashboard .mk-segmented-control .btn-check:focus-visible + .btn {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--sage);
+  outline-offset: -3px;
+}
+
+.mk-dashboard .mk-radio-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.mk-dashboard .mk-radio-control .form-check {
+  display: inline-flex;
+  align-items: center;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.mk-dashboard .mk-radio-control input[type="radio"] {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  margin: 0 7px 0 0;
+  place-content: center;
+  appearance: none;
+  border: 1.5px solid #89958D;
+  border-radius: 50%;
+  background: var(--card);
+  cursor: pointer;
+}
+
+.mk-dashboard .mk-radio-control input[type="radio"]::before {
+  width: 6px;
+  height: 6px;
+  content: "";
+  transform: scale(0);
+  border-radius: 50%;
+  background: var(--card);
+  transition: transform 100ms ease-in-out;
+}
+
+.mk-dashboard .mk-radio-control input[type="radio"]:checked {
+  border-color: var(--sage);
+  background: var(--sage);
+}
+
+.mk-dashboard .mk-radio-control input[type="radio"]:checked::before {
+  transform: scale(1);
+}
+
+.mk-dashboard .mk-radio-control input[type="radio"]:focus-visible {
+  outline: 2px solid rgba(90, 155, 104, 0.35);
+  outline-offset: 2px;
+}
+
+.mk-dashboard .mk-radio-control label {
+  color: var(--muted);
+  font-size: var(--t-support);
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.mk-dashboard .mk-radio-control input[type="radio"]:checked + label {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .mk-sidebar {
+    gap: 12px;
+    padding: 12px 18px;
+  }
+
+  .mk-sidebar .sidebar-logo,
+  .mk-sidebar > .sidebar-divider,
+  .mk-sidebar .mk-active-dashboard,
+  .mk-sidebar .sidebar-kpis {
+    margin-bottom: 0;
+  }
+
+  .mk-sidebar .sidebar-kpis {
+    padding-top: 0;
+  }
+
+  .mk-sidebar .filter-stack {
+    gap: 20px;
+  }
+
+  .mk-sidebar .sidebar-coverage {
+    flex: 0 0 100%;
+  }
+}
+
+/* ---------- Dashboard 2 Margin vs Manpower controls ---------- */
+.efficiency-controls {
+  gap: 12px;
+}
+
+.efficiency-size-toggle.btn-group {
+  gap: 6px;
+}
+
+.efficiency-size-toggle.btn-group .btn {
+  border-radius: 4px !important;
+}
+
